@@ -2,6 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 
 type PrivateRouteProps = {
   isAuthorized: boolean;
+
 };
 
 export const ProtectedRoute = ({ isAuthorized }: PrivateRouteProps) => {
