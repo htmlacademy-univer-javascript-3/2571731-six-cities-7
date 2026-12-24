@@ -1,1 +1,1 @@
-export { default } from './main-empty';
+export { MainEmpty } from './main-empty';

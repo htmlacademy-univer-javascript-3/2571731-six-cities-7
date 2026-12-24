@@ -1,1 +1,1 @@
-export { default } from './reviews-list';
+export { ReviewsList } from './reviews-list';

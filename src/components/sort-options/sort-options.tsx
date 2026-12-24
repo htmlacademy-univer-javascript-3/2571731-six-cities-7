@@ -1,23 +1,33 @@
-import React, { useState, memo, useCallback } from 'react';
-
-import { SORT_OPTIONS, SortOption } from './constants';
+import { memo, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { SORT_TYPES, type SortType } from './sort-options.types';
 
 type SortOptionsProps = {
-  activeSortOption: SortOption;
-  onChange: (sortOption: SortOption) => void;
+  sortType: SortType;
+  onSortTypeChange: (sortType: SortType) => void;
 };
 
-const SortOptions: React.FC<SortOptionsProps> = ({ activeSortOption, onChange }) => {
-  const [isSortOpen, setIsSortOpen] = useState(false);
+const SortOptionsComponent = ({
+  sortType,
+  onSortTypeChange,
+}: SortOptionsProps) => {
+  const [isOpen, setIsOpen] = useState(false);
 
-  const handleToggle = useCallback(() => {
-    setIsSortOpen((prev) => !prev);
-  }, []);
+  const toggleOptions = () => setIsOpen((opened) => !opened);
 
-  const handleOptionClick = useCallback((option: SortOption) => {
-    onChange(option);
-    setIsSortOpen(false);
-  }, [onChange]);
+  const handleTriggerKeyDown = (
+    event: KeyboardEvent<HTMLSpanElement>,
+  ) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggleOptions();
+    }
+  };
+
+  const selectSortType = (option: SortType) => {
+    onSortTypeChange(option);
+    setIsOpen(false);
+  };
 
   return (
     <form className="places__sorting" action="#" method="get">
@@ -25,20 +35,36 @@ const SortOptions: React.FC<SortOptionsProps> = ({ activeSortOption, onChange })
       <span
         className="places__sorting-type"
         tabIndex={0}
-        onClick={handleToggle}
+        role="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={toggleOptions}
+        onKeyDown={handleTriggerKeyDown}
       >
-        {activeSortOption}
+        {sortType}
         <svg className="places__sorting-arrow" width="7" height="4">
           <use xlinkHref="#icon-arrow-select"></use>
         </svg>
       </span>
-      <ul className={`places__options places__options--custom ${isSortOpen ? 'places__options--opened' : ''}`}>
-        {SORT_OPTIONS.map((option) => (
+      <ul
+        className={`places__options places__options--custom${isOpen ? ' places__options--opened' : ''}`}
+        role="listbox"
+        aria-label="Sort offers"
+      >
+        {SORT_TYPES.map((option) => (
           <li
             key={option}
-            className={`places__option ${option === activeSortOption ? 'places__option--active' : ''}`}
+            className={`places__option${sortType === option ? ' places__option--active' : ''}`}
             tabIndex={0}
-            onClick={() => handleOptionClick(option)}
+            role="option"
+            aria-selected={sortType === option}
+            onClick={() => selectSortType(option)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                selectSortType(option);
+              }
+            }}
           >
             {option}
           </li>
@@ -48,6 +74,4 @@ const SortOptions: React.FC<SortOptionsProps> = ({ activeSortOption, onChange })
   );
 };
 
-const MemoizedSortOptions = memo(SortOptions);
-
-export default MemoizedSortOptions;
+export const SortOptions = memo(SortOptionsComponent);

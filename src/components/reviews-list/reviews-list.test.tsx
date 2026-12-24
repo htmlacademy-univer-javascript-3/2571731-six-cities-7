@@ -1,56 +1,32 @@
-import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import ReviewsList from './reviews-list';
-import { Review } from '../../types';
+import { ReviewsList } from './reviews-list';
+import { mockReviews } from '@/mocks/offers';
 
-const mockReviews: Review[] = [
-  {
-    id: '1',
-    user: {
-      name: 'Max',
-      avatarUrl: 'img/avatar-max.jpg',
-    },
-    rating: 4,
-    comment: 'First review comment',
-    date: '2024-04-15',
-  },
-  {
-    id: '2',
-    user: {
-      name: 'Alice',
-      avatarUrl: 'img/avatar-alice.jpg',
-    },
-    rating: 5,
-    comment: 'Second review comment',
-    date: '2024-04-10',
-  },
-];
+describe('ReviewsList', () => {
+  it('should render reviews count in title', () => {
+    const { container } = render(<ReviewsList reviews={mockReviews} />);
 
-describe('ReviewsList Component', () => {
-  it('should render correctly', () => {
-    render(<ReviewsList reviews={mockReviews} />);
-
-    expect(screen.getByText(/Reviews/)).toBeInTheDocument();
-  });
-
-  it('should render reviews count', () => {
-    render(<ReviewsList reviews={mockReviews} />);
-
-    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('Reviews ·')).toBeInTheDocument();
+    expect(container.querySelector('.reviews__amount')).toHaveTextContent(
+      String(mockReviews.length),
+    );
   });
 
   it('should render all reviews', () => {
-    render(<ReviewsList reviews={mockReviews} />);
+    const { container } = render(<ReviewsList reviews={mockReviews} />);
 
-    expect(screen.getByText('Max')).toBeInTheDocument();
-    expect(screen.getByText('Alice')).toBeInTheDocument();
-    expect(screen.getByText('First review comment')).toBeInTheDocument();
-    expect(screen.getByText('Second review comment')).toBeInTheDocument();
+    mockReviews.forEach((review) => {
+      expect(screen.getByText(review.comment)).toBeInTheDocument();
+    });
+    expect(container.querySelectorAll('.reviews__item')).toHaveLength(
+      mockReviews.length,
+    );
   });
 
-  it('should render empty list when no reviews', () => {
-    render(<ReviewsList reviews={[]} />);
+  it('should render zero count and empty list when no reviews', () => {
+    const { container } = render(<ReviewsList reviews={[]} />);
 
-    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(container.querySelector('.reviews__amount')).toHaveTextContent('0');
+    expect(container.querySelectorAll('.reviews__item')).toHaveLength(0);
   });
 });

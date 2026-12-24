@@ -1,29 +1,36 @@
-import React, { memo } from 'react';
-import { CITIES } from '../../const/cities';
-import CityItem from './city-item';
+import { memo } from 'react';
+import type { City } from '@/types';
 
-interface CityListProps {
-  activeCity: string;
-  onCityChange: (city: string) => void;
-}
+type CityListProps = {
+  cities: City[];
+  selectedCity: string;
+  onCitySelect: (cityName: string) => void;
+};
 
-const CityList: React.FC<CityListProps> = ({
-  activeCity,
-  onCityChange,
-}) => (
-  <ul className="locations__list tabs__list">
-    {CITIES.map((city) => (
-      <CityItem
-        key={city.name}
-        city={city.name}
-        isActive={city.name === activeCity}
-        onCityClick={onCityChange}
-      />
-    ))}
-  </ul>
+const CityListComponent = ({
+  cities,
+  selectedCity,
+  onCitySelect,
+}: CityListProps) => (
+  <section className="locations container">
+    <ul className="locations__list tabs__list">
+      {cities.map((city) => (
+        <li className="locations__item" key={city.name}>
+          <a
+            className={`locations__item-link tabs__item${city.name === selectedCity ? ' tabs__item--active' : ''}`}
+            href={`#${city.name}`}
+            aria-current={city.name === selectedCity ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              onCitySelect(city.name);
+            }}
+          >
+            <span>{city.name}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
 );
 
-const MemoizedCityList = memo(CityList);
-MemoizedCityList.displayName = 'CityList';
-
-export default MemoizedCityList;
+export const CityList = memo(CityListComponent);

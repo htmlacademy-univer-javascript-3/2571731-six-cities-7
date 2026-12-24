@@ -1,19 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
-import Spinner from './spinner';
+import { render, screen } from '@testing-library/react';
+import { Spinner } from './spinner';
 
-describe('Spinner Component', () => {
-  it('should render correctly', () => {
-    const { container } = render(<Spinner />);
+describe('Spinner', () => {
+  it('should render default message', () => {
+    render(<Spinner />);
 
-    expect(container.querySelector('div')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Загрузка предложений...',
+    );
   });
 
-  it('should contain keyframes animation style', () => {
-    const { container } = render(<Spinner />);
+  it('should render custom message', () => {
+    render(<Spinner message="Loading..." />);
 
-    const styleTag = container.querySelector('style');
-    expect(styleTag).toBeInTheDocument();
-    expect(styleTag?.textContent).toContain('@keyframes spin');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading...');
   });
 });

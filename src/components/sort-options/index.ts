@@ -1,3 +1,3 @@
-export { default } from './sort-options';
-export { SORT_OPTIONS } from './constants';
-export type { SortOption } from './constants';
+export { SortOptions } from './sort-options';
+export { SORT_TYPES } from './sort-options.types';
+export type { SortType } from './sort-options.types';

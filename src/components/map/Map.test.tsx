@@ -1,93 +1,154 @@
-import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import Map from './Map';
-import { Offer } from '../../types';
+import MapView from './map';
+import { activeCustomIcon, defaultCustomIcon } from './map.constants';
+import { mockCity, mockOffers } from '@/mocks/offers';
+
+/* eslint-disable prefer-arrow-callback
+ -- конструкторы leaflet вызываются через new,
+  стрелочные функции не могут быть конструкторами */
+const leaflet = vi.hoisted(() => {
+  const mapInstance = { remove: vi.fn(), removeLayer: vi.fn() };
+  const tileLayerInstance = { addTo: vi.fn() };
+  const markerInstances: Array<{
+    addTo: ReturnType<typeof vi.fn>;
+    setLatLng: ReturnType<typeof vi.fn>;
+    setIcon: ReturnType<typeof vi.fn>;
+  }> = [];
+  const MapCtor = vi.fn(function MapMock() {
+    return mapInstance;
+  });
+  const TileLayerCtor = vi.fn(function TileLayerMock() {
+    return tileLayerInstance;
+  });
+  const MarkerCtor = vi.fn(function MarkerMock() {
+    const marker = { addTo: vi.fn(), setLatLng: vi.fn(), setIcon: vi.fn() };
+    marker.addTo.mockReturnValue(marker);
+    markerInstances.push(marker);
+    return marker;
+  });
+  const IconCtor = vi.fn(function IconMock() {
+    return {};
+  });
+
+  return {
+    mapInstance,
+    tileLayerInstance,
+    markerInstances,
+    MapCtor,
+    TileLayerCtor,
+    MarkerCtor,
+    IconCtor,
+  };
+});
 
 vi.mock('leaflet', () => ({
-  default: {
-    map: vi.fn(() => ({
-      setView: vi.fn(),
-    })),
-    tileLayer: vi.fn(() => ({
-      addTo: vi.fn(),
-    })),
-    marker: vi.fn(() => ({
-      addTo: vi.fn(),
-      remove: vi.fn(),
-    })),
-    icon: vi.fn(() => ({})),
-  },
+  Map: leaflet.MapCtor,
+  TileLayer: leaflet.TileLayerCtor,
+  Marker: leaflet.MarkerCtor,
+  Icon: leaflet.IconCtor,
 }));
 
-const mockOffers: Offer[] = [
-  {
-    id: '1',
-    title: 'Beautiful apartment',
-    type: 'apartment',
-    price: 120,
-    rating: 4.5,
-    previewImage: 'img/apartment-01.jpg',
-    city: {
-      name: 'Amsterdam',
-      location: { latitude: 52.37454, longitude: 4.897976, zoom: 12 },
-    },
-    location: { latitude: 52.3909553943508, longitude: 4.85309666406198 },
-    isPremium: true,
-    isFavorite: false,
-  },
-  {
-    id: '2',
-    title: 'Nice flat',
-    type: 'apartment',
-    price: 80,
-    rating: 4.0,
-    previewImage: 'img/apartment-02.jpg',
-    city: {
-      name: 'Amsterdam',
-      location: { latitude: 52.37454, longitude: 4.897976, zoom: 12 },
-    },
-    location: { latitude: 52.369553943508, longitude: 4.85309666406198 },
-    isPremium: false,
-    isFavorite: true,
-  },
-];
-
-const mockCity = {
-  name: 'Amsterdam',
-  location: { latitude: 52.37454, longitude: 4.897976, zoom: 12 },
-};
-
-describe('Map Component', () => {
-  it('should render correctly', () => {
-    const { container } = render(
-      <Map offers={mockOffers} city={mockCity} />
-    );
-
-    expect(container.querySelector('div')).toBeInTheDocument();
+describe('Map', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    leaflet.markerInstances.length = 0;
   });
 
-  it('should render with activeOfferId', () => {
+  it('should render map section with default class and label', () => {
     const { container } = render(
-      <Map offers={mockOffers} city={mockCity} activeOfferId="1" />
+      <MapView city={mockCity} offers={mockOffers} />,
     );
 
-    expect(container.querySelector('div')).toBeInTheDocument();
+    const section = container.querySelector('section');
+
+    expect(section).toHaveAttribute('aria-label', 'Map of rental offers');
+    expect(section).toHaveClass('cities__map', 'map');
   });
 
-  it('should render with empty offers', () => {
+  it('should apply custom class name', () => {
     const { container } = render(
-      <Map offers={[]} city={mockCity} />
+      <MapView city={mockCity} offers={[]} className="offer__map" />,
     );
 
-    expect(container.querySelector('div')).toBeInTheDocument();
+    const section = container.querySelector('section');
+
+    expect(section).toHaveClass('offer__map', 'map');
+    expect(section).not.toHaveClass('cities__map');
   });
 
-  it('should have 100% height style', () => {
-    const { container } = render(
-      <Map offers={mockOffers} city={mockCity} />
+  it('should create leaflet map with city center and zoom', () => {
+    render(<MapView city={mockCity} offers={mockOffers} />);
+
+    expect(leaflet.MapCtor).toHaveBeenCalledWith(expect.any(HTMLElement), {
+      center: [mockCity.location.latitude, mockCity.location.longitude],
+      zoom: mockCity.location.zoom,
+    });
+  });
+
+  it('should add tile layer to created map', () => {
+    render(<MapView city={mockCity} offers={mockOffers} />);
+
+    expect(leaflet.TileLayerCtor).toHaveBeenCalledWith(
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      expect.objectContaining({ maxZoom: 19 }),
+    );
+    expect(leaflet.tileLayerInstance.addTo).toHaveBeenCalledWith(
+      leaflet.mapInstance,
+    );
+  });
+
+  it('should add a marker for every offer', () => {
+    render(<MapView city={mockCity} offers={mockOffers} />);
+
+    expect(leaflet.MarkerCtor).toHaveBeenCalledTimes(mockOffers.length);
+    expect(leaflet.MarkerCtor).toHaveBeenNthCalledWith(
+      1,
+      [mockOffers[0].location.latitude, mockOffers[0].location.longitude],
+      expect.objectContaining({
+        title: mockOffers[0].title,
+        alt: mockOffers[0].title,
+      }),
+    );
+    leaflet.markerInstances.forEach((marker) => {
+      expect(marker.addTo).toHaveBeenCalledWith(leaflet.mapInstance);
+    });
+  });
+
+  it('should set active icon only for active offer marker', () => {
+    render(<MapView city={mockCity} offers={mockOffers} activeOfferId="2" />);
+
+    expect(leaflet.markerInstances[0].setIcon).toHaveBeenCalledWith(
+      defaultCustomIcon,
+    );
+    expect(leaflet.markerInstances[1].setIcon).toHaveBeenCalledWith(
+      activeCustomIcon,
+    );
+    expect(leaflet.markerInstances[2].setIcon).toHaveBeenCalledWith(
+      defaultCustomIcon,
+    );
+  });
+
+  it('should remove map on unmount', () => {
+    const { unmount } = render(<MapView city={mockCity} offers={mockOffers} />);
+
+    unmount();
+
+    expect(leaflet.mapInstance.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('should remove markers of offers that disappeared', () => {
+    const { rerender } = render(
+      <MapView city={mockCity} offers={mockOffers} />,
     );
 
-    const mapDiv = container.querySelector('div');
-    expect(mapDiv).toHaveStyle({ height: '100%' });
+    rerender(<MapView city={mockCity} offers={[mockOffers[0]]} />);
+
+    expect(leaflet.mapInstance.removeLayer).toHaveBeenCalledWith(
+      leaflet.markerInstances[1],
+    );
+    expect(leaflet.mapInstance.removeLayer).toHaveBeenCalledWith(
+      leaflet.markerInstances[2],
+    );
+    expect(leaflet.mapInstance.removeLayer).toHaveBeenCalledTimes(2);
   });
 });

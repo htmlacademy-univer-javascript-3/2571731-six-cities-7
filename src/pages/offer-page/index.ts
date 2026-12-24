@@ -1,1 +1,1 @@
-export { default } from './offer-page';
+export { OfferPage } from './offer-page';
