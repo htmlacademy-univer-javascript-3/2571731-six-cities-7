@@ -1,7 +1,37 @@
+export enum AuthorizationStatus {
+  Auth = 'AUTH',
+  NoAuth = 'NO_AUTH',
+  Unknown = 'UNKNOWN',
+}
+
+export type UserData = {
+  name: string;
+  avatarUrl: string;
+  isPro: boolean;
+  email: string;
+  token: string;
+};
+
+export type AuthData = {
+  email: string;
+  password: string;
+};
+
+export type Review = {
+  id: string;
+  user: {
+    name: string;
+    avatarUrl?: string;
+  };
+  rating: number;
+  comment: string;
+  date: string;
+};
+
 export type Location = {
   latitude: number;
   longitude: number;
-  zoom: number;
+  zoom?: number;
 };
 
 export type City = {
@@ -9,30 +39,40 @@ export type City = {
   location: Location;
 };
 
-export type OfferType = 'apartment' | 'room' | 'house' | 'hotel';
-
 export type Host = {
   name: string;
-  avatarUrl: string;
+  avatarUrl?: string;
   isPro: boolean;
+};
+
+export type CommentData = {
+  offerId: string;
+  comment: string;
+  rating: number;
 };
 
 export type Offer = {
   id: string;
+
   title: string;
-  type: OfferType;
-  price: number;
+  description?: string;
+
+  type: string;
   city: City;
-  location: Location;
-  isFavorite: boolean;
-  isPremium: boolean;
+
+  price: number;
   rating: number;
+
+  isPremium: boolean;
+  isFavorite: boolean;
+
   previewImage: string;
-  // поля для страницы с полным описанием (/offer/:id)
-  images: string[];
-  description: string[];
-  bedrooms: number;
-  maxAdults: number;
-  goods: string[];
-  host: Host;
+  images?: string[];
+
+  bedrooms?: number;
+  maxAdults?: number;
+
+  goods?: string[];
+  host?: Host;
+  location: Location;
 };
