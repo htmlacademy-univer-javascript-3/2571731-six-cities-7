@@ -1,107 +1,104 @@
-import React, { useRef, useEffect, memo } from 'react';
-import leaflet from 'leaflet';
+import { memo, useEffect, useRef } from 'react';
+import { Map as LeafletMap, Marker, TileLayer } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Offer } from '../../types/offer';
-import { MapConfig } from '../../const/const';
+import type { City, Offer } from '@/types';
+import { activeCustomIcon, defaultCustomIcon } from './map.constants';
+
+const TileLayerSettings = {
+  UrlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  Attribution:
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  MaxZoom: 19,
+} as const;
 
 type MapProps = {
+  city: City;
   offers: Offer[];
-  city: {
-    name: string;
-    location: {
-      latitude: number;
-      longitude: number;
-      zoom?: number;
-    };
-  };
   activeOfferId?: string | null;
+  className?: string;
 };
 
-const DEFAULT_ICON = leaflet.icon({
-  iconUrl: 'img/pin.svg',
-  iconSize: MapConfig.IconSize,
-  iconAnchor: MapConfig.IconAnchor,
-});
-
-const ACTIVE_ICON = leaflet.icon({
-  iconUrl: 'img/pin-active.svg',
-  iconSize: MapConfig.IconSize,
-  iconAnchor: MapConfig.IconAnchor,
-});
-
-const Map: React.FC<MapProps> = ({ offers, city, activeOfferId }) => {
-  const mapRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<leaflet.Map | null>(null);
-  const markersLayerRef = useRef<leaflet.LayerGroup | null>(null);
+function Map({
+  city,
+  offers,
+  activeOfferId = null,
+  className,
+}: MapProps): JSX.Element {
+  const mapRef = useRef<HTMLElement | null>(null);
+  const mapInstanceRef = useRef<LeafletMap | null>(null);
+  const markersRef = useRef<globalThis.Map<string, Marker>>(
+    new globalThis.Map<string, Marker>(),
+  );
+  const { latitude, longitude, zoom } = city.location;
 
   useEffect(() => {
     if (!mapRef.current) {
       return;
     }
 
-    if (!mapInstanceRef.current) {
-      mapInstanceRef.current = leaflet.map(mapRef.current, {
-        center: {
-          lat: city.location.latitude,
-          lng: city.location.longitude,
-        },
-        zoom: city.location.zoom ?? MapConfig.DefaultZoom,
-      });
+    const map = new LeafletMap(mapRef.current, {
+      center: [latitude, longitude],
+      zoom,
+    });
+    mapInstanceRef.current = map;
 
-      leaflet
-        .tileLayer(
-          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-          {
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          }
-        )
-        .addTo(mapInstanceRef.current);
-    } else {
-      mapInstanceRef.current.setView(
-        [city.location.latitude, city.location.longitude],
-        city.location.zoom ?? MapConfig.DefaultZoom
-      );
-    }
-  }, [city]);
+    new TileLayer(TileLayerSettings.UrlTemplate, {
+      attribution: TileLayerSettings.Attribution,
+      maxZoom: TileLayerSettings.MaxZoom,
+    }).addTo(map);
+    const markers = markersRef.current;
+
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+      markers.clear();
+    };
+  }, [latitude, longitude, zoom]);
 
   useEffect(() => {
-    if (!mapInstanceRef.current) {
+    const map = mapInstanceRef.current;
+    if (!map) {
       return;
     }
 
-    if (markersLayerRef.current) {
-      markersLayerRef.current.clearLayers();
-    }
+    const offerIds = new Set(offers.map((offer) => offer.id));
+    markersRef.current.forEach((marker, offerId) => {
+      if (!offerIds.has(offerId)) {
+        map.removeLayer(marker);
+        markersRef.current.delete(offerId);
+      }
+    });
 
-    const markersLayer = leaflet.layerGroup(
-      offers.map((offer) =>
-        leaflet.marker(
+    offers.forEach((offer) => {
+      let marker = markersRef.current.get(offer.id);
+      if (marker) {
+        marker.setLatLng([offer.location.latitude, offer.location.longitude]);
+      } else {
+        marker = new Marker(
+          [offer.location.latitude, offer.location.longitude],
           {
-            lat: offer.location.latitude,
-            lng: offer.location.longitude,
+            icon: defaultCustomIcon,
+            title: offer.title,
+            alt: offer.title,
           },
-          {
-            icon:
-              offer.id === activeOfferId
-                ? ACTIVE_ICON
-                : DEFAULT_ICON,
-          }
-        )
-      )
-    );
+        ).addTo(map);
+        markersRef.current.set(offer.id, marker);
+      }
 
-    markersLayer.addTo(mapInstanceRef.current);
-    markersLayerRef.current = markersLayer;
-  }, [offers, activeOfferId]);
+      marker.setIcon(
+        offer.id === activeOfferId ? activeCustomIcon : defaultCustomIcon,
+      );
+    });
+  }, [activeOfferId, latitude, longitude, offers, zoom]);
 
   return (
-    <div
+    <section
+      className={className ? `${className} map` : 'cities__map map'}
       ref={mapRef}
-      style={{ height: '100%' }}
+      aria-label="Map of rental offers"
     />
   );
-};
+}
 
 const MemoizedMap = memo(Map);
 

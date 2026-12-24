@@ -1,2 +1,13 @@
-export type { Offer, Location, Review, City, UserData, AuthData, CommentData } from './offer';
-export { AuthorizationStatus } from './offer';
+export type {
+  AuthorizationStatus,
+  AuthInfo,
+  LoginCredentials,
+} from './auth.type';
+export type {
+  City,
+  Offer,
+  OfferDetails,
+  Review,
+  CardVariant,
+  FavoriteStatus,
+} from './offer.type';

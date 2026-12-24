@@ -1,25 +1,48 @@
-import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import MainEmpty from './main-empty';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { MainEmpty } from './main-empty';
+import { mockCities } from '@/mocks/offers';
 
-describe('MainEmpty Component', () => {
-  it('should render correctly with city name', () => {
-    render(<MainEmpty city="Paris" />);
+describe('MainEmpty', () => {
+  it('should render "No places to stay available" message', () => {
+    render(
+      <MainEmpty cityName="Paris" cities={mockCities} onCitySelect={vi.fn()} />,
+    );
 
     expect(screen.getByText('No places to stay available')).toBeInTheDocument();
-    expect(screen.getByText(/We could not find any property available at the moment in Paris/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'We could not find any property available at the moment in Paris',
+      ),
+    ).toBeInTheDocument();
   });
 
-  it('should display correct city in description', () => {
-    render(<MainEmpty city="Amsterdam" />);
+  it('should render city list', () => {
+    render(
+      <MainEmpty cityName="Paris" cities={mockCities} onCitySelect={vi.fn()} />,
+    );
 
-    expect(screen.getByText(/in Amsterdam/)).toBeInTheDocument();
+    mockCities.forEach((city) => {
+      expect(screen.getByText(city.name)).toBeInTheDocument();
+    });
   });
 
-  it('should render empty container structure', () => {
-    const { container } = render(<MainEmpty city="Cologne" />);
+  it('should call onCitySelect when city is clicked in empty state', async () => {
+    const user = userEvent.setup();
+    const onCitySelect = vi.fn();
 
-    expect(container.querySelector('.cities__places-container--empty')).toBeInTheDocument();
-    expect(container.querySelector('.cities__no-places')).toBeInTheDocument();
+    render(
+      <MainEmpty
+        cityName="Paris"
+        cities={mockCities}
+        onCitySelect={onCitySelect}
+      />,
+    );
+
+    await user.click(screen.getByText('Cologne'));
+
+    expect(onCitySelect).toHaveBeenCalledTimes(1);
+    expect(onCitySelect).toHaveBeenCalledWith('Cologne');
   });
 });

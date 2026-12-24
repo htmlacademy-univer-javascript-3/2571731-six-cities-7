@@ -1,330 +1,199 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
-import OfferPage from './offer-page';
-import { AuthorizationStatus, Offer, Review } from '../../types';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import MockAdapter from 'axios-mock-adapter';
+import { OfferPage } from './offer-page';
+import { api } from '@/app/store';
+import type { AuthorizationState } from '@/app/store/reducers/authorization-reducer';
+import { createMockStore } from '@/mocks/store';
+import {
+  makeOffer,
+  makeReview,
+  mockAuthInfo,
+  mockOfferDetails,
+  mockReviews,
+} from '@/mocks/offers';
 
-vi.mock('../../store/api-actions', () => ({
-  fetchOfferAction: () => ({ type: 'mock/fetchOffer' }),
-  fetchNearbyOffersAction: () => ({ type: 'mock/fetchNearby' }),
-  fetchCommentsAction: () => ({ type: 'mock/fetchComments' }),
-  toggleFavoriteAction: () => ({ type: 'mock/toggleFavorite' }),
+vi.mock('@/components/map', () => ({
+  default: () => <div data-testid="map-stub" />,
 }));
 
-vi.mock('leaflet', () => ({
-  default: {
-    map: vi.fn(() => ({
-      setView: vi.fn(),
-    })),
-    tileLayer: vi.fn(() => ({
-      addTo: vi.fn(),
-    })),
-    marker: vi.fn(() => ({
-      addTo: vi.fn(),
-      remove: vi.fn(),
-    })),
-    icon: vi.fn(() => ({})),
-  },
-}));
-
-const createMockOffersSlice = () => ({
-  city: 'Amsterdam',
-  offers: [],
-  isOffersLoading: false,
-});
-
-const createMockUserSlice = (authStatus: AuthorizationStatus, user = null) => ({
-  authorizationStatus: authStatus,
-  user,
-});
-
-const createMockOfferSlice = (
-  currentOffer: Offer | null,
-  nearbyOffers: Offer[],
-  comments: Review[],
-  isLoading: boolean,
-  isNotFound: boolean
-) => ({
-  currentOffer,
-  nearbyOffers,
-  comments,
-  isOfferLoading: isLoading,
-  isOfferNotFound: isNotFound,
-});
-
-const createMockFavoritesSlice = () => ({
-  favorites: [],
-  isFavoritesLoading: false,
-});
-
-const mockOffer: Offer = {
-  id: '1',
-  title: 'Beautiful apartment',
-  type: 'apartment',
-  price: 120,
-  rating: 4.5,
-  previewImage: 'img/apartment-01.jpg',
-  images: ['img/apartment-01.jpg', 'img/apartment-02.jpg'],
-  city: {
-    name: 'Amsterdam',
-    location: { latitude: 52.37454, longitude: 4.897976, zoom: 12 },
-  },
-  location: { latitude: 52.3909553943508, longitude: 4.85309666406198 },
-  isPremium: true,
-  isFavorite: false,
-  bedrooms: 3,
-  maxAdults: 4,
-  goods: ['Wifi', 'Heating', 'Kitchen'],
-  host: {
-    name: 'Angelina',
-    avatarUrl: 'img/avatar-angelina.jpg',
-    isPro: true,
-  },
-  description: 'A quiet cozy and picturesque apartment.',
+const authorizedAuthorization = {
+  status: 'authorized' as const,
+  info: mockAuthInfo,
+  error: null,
 };
 
-const mockNearbyOffers: Offer[] = [
-  {
-    id: '2',
-    title: 'Nice flat',
-    type: 'apartment',
-    price: 80,
-    rating: 4.0,
-    previewImage: 'img/apartment-02.jpg',
-    city: {
-      name: 'Amsterdam',
-      location: { latitude: 52.37454, longitude: 4.897976, zoom: 12 },
-    },
-    location: { latitude: 52.369553943508, longitude: 4.85309666406198 },
-    isPremium: false,
-    isFavorite: true,
-  },
-];
+const unauthorizedAuthorization = {
+  status: 'unauthorized' as const,
+  info: null,
+  error: null,
+};
 
-const mockComments: Review[] = [
-  {
-    id: '1',
-    user: {
-      name: 'Max',
-      avatarUrl: 'img/avatar-max.jpg',
-    },
-    rating: 4,
-    comment: 'Great place!',
-    date: '2024-04-15',
-  },
-];
-
-const createMockStore = (
-  authStatus: AuthorizationStatus = AuthorizationStatus.NoAuth,
-  currentOffer: Offer | null = mockOffer,
-  isLoading = false,
-  isNotFound = false
+const renderOfferPage = (
+  authorization: AuthorizationState = authorizedAuthorization,
 ) => {
-  const initialState = {
-    offers: createMockOffersSlice(),
-    user: createMockUserSlice(
-      authStatus,
-    ),
-    offer: createMockOfferSlice(currentOffer, mockNearbyOffers, mockComments, isLoading, isNotFound),
-    favorites: createMockFavoritesSlice(),
-  };
+  const store = createMockStore({ authorization }, api);
 
-  return configureStore({
-    reducer: {
-      offers: (state: typeof initialState.offers = initialState.offers) => state,
-      user: (state: typeof initialState.user = initialState.user) => state,
-      offer: (state: typeof initialState.offer = initialState.offer) => state,
-      favorites: (state: typeof initialState.favorites = initialState.favorites) => state,
-    },
-    preloadedState: initialState,
-  });
+  const view = render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/offer/1']}>
+        <Routes>
+          <Route path="/offer/:id" element={<OfferPage />} />
+          <Route path="/login" element={<div>Login page stub</div>} />
+          <Route path="/404" element={<div>Not found stub</div>} />
+          <Route path="/" element={<div>Main page stub</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+
+  return { ...view, store };
 };
 
-describe('OfferPage Component', () => {
-  it('should render correctly', () => {
-    const store = createMockStore();
+const fillCommentForm = async (
+  user: ReturnType<typeof userEvent.setup>,
+  reviewText: string,
+) => {
+  await user.click(screen.getByTitle('perfect'));
+  await user.click(screen.getByRole('textbox'));
+  await user.paste(reviewText);
+};
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
+describe('OfferPage', () => {
+  const apiMock = new MockAdapter(api);
 
-    expect(screen.getByText('Beautiful apartment')).toBeInTheDocument();
+  beforeEach(() => {
+    apiMock.reset();
+    apiMock.onGet('/offers/1').reply(200, mockOfferDetails);
+    apiMock.onGet('/comments/1').reply(200, mockReviews);
+    apiMock
+      .onGet('/offers/1/nearby')
+      .reply(200, [makeOffer({ id: '2', title: 'Near offer', price: 500 })]);
   });
 
-  it('should render offer details', () => {
-    const store = createMockStore();
+  it('should render spinner while offer is loading', () => {
+    renderOfferPage();
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Загрузка предложения...',
     );
-
-    expect(screen.getAllByText('apartment').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/€120/)).toBeInTheDocument();
-    expect(screen.getByText('3 Bedrooms')).toBeInTheDocument();
-    expect(screen.getByText('Max 4 adults')).toBeInTheDocument();
   });
 
-  it('should render premium badge when offer is premium', () => {
-    const store = createMockStore();
+  it('should render offer details after loading', async () => {
+    renderOfferPage();
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+    expect(
+      await screen.findByRole('heading', { name: mockOfferDetails.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('€120')).toBeInTheDocument();
     expect(screen.getByText('Premium')).toBeInTheDocument();
-  });
-
-  it('should render host information', () => {
-    const store = createMockStore();
-
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
-    expect(screen.getByText('Meet the host')).toBeInTheDocument();
+    expect(screen.getByText('Wifi')).toBeInTheDocument();
     expect(screen.getByText('Angelina')).toBeInTheDocument();
     expect(screen.getByText('Pro')).toBeInTheDocument();
+    expect(screen.getByText(mockOfferDetails.description)).toBeInTheDocument();
+    expect(screen.getAllByAltText(mockOfferDetails.title)).toHaveLength(
+      mockOfferDetails.images.length,
+    );
+    expect(screen.getByText('First review')).toBeInTheDocument();
+    expect(screen.getByText('Second review')).toBeInTheDocument();
+    expect(
+      screen.getByText('Other places in the neighbourhood'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Near offer')).toBeInTheDocument();
+    expect(screen.getByTestId('map-stub')).toBeInTheDocument();
   });
 
-  it('should render amenities', () => {
-    const store = createMockStore();
+  it('should redirect to 404 page when offer is not found', async () => {
+    apiMock.reset();
+    apiMock.onGet('/offers/1').reply(404);
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
+    renderOfferPage();
 
-    expect(screen.getByText('Wifi')).toBeInTheDocument();
-    expect(screen.getByText('Heating')).toBeInTheDocument();
-    expect(screen.getByText('Kitchen')).toBeInTheDocument();
+    expect(await screen.findByText('Not found stub')).toBeInTheDocument();
   });
 
-  it('should render reviews', () => {
-    const store = createMockStore();
+  it('should render error message when loading failed', async () => {
+    apiMock.reset();
+    apiMock.onGet('/offers/1').reply(500);
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
+    renderOfferPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось загрузить данные предложения. Попробуйте позже.',
     );
-
-    expect(screen.getByText('Great place!')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Вернуться к списку предложений' }),
+    ).toHaveAttribute('href', '/');
   });
 
-  it('should render review form for authorized users', () => {
-    const store = createMockStore(AuthorizationStatus.Auth);
+  it('should hide comment form for unauthorized user', async () => {
+    renderOfferPage(unauthorizedAuthorization);
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
-    expect(screen.getByText('Your review')).toBeInTheDocument();
-  });
-
-  it('should not render review form for unauthorized users', () => {
-    const store = createMockStore(AuthorizationStatus.NoAuth);
-
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
-
+    expect(
+      await screen.findByRole('heading', { name: mockOfferDetails.title }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Your review')).not.toBeInTheDocument();
   });
 
-  it('should render nearby places', () => {
-    const store = createMockStore();
+  it('should redirect unauthorized user to login on bookmark click', async () => {
+    const user = userEvent.setup();
+    renderOfferPage(unauthorizedAuthorization);
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
+    await screen.findByRole('heading', { name: mockOfferDetails.title });
+    await user.click(
+      screen.getAllByRole('button', { name: 'To bookmarks' })[0],
     );
 
-    expect(screen.getByText('Other places in the neighbourhood')).toBeInTheDocument();
-    expect(screen.getByText('Nice flat')).toBeInTheDocument();
+    expect(await screen.findByText('Login page stub')).toBeInTheDocument();
   });
 
-  it('should render spinner when loading', () => {
-    const store = createMockStore(AuthorizationStatus.NoAuth, null, true, false);
+  it('should send favorite status request for authorized user on bookmark click', async () => {
+    const user = userEvent.setup();
+    apiMock
+      .onPost('/favorite/1/1')
+      .reply(200, makeOffer({ id: '1', isFavorite: true }));
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
+    renderOfferPage();
+
+    await screen.findByRole('heading', { name: mockOfferDetails.title });
+    await user.click(
+      screen.getAllByRole('button', { name: 'To bookmarks' })[0],
     );
 
-    expect(screen.getByTestId('spinner')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'In bookmarks' }),
+    ).toBeInTheDocument();
+    expect(apiMock.history.post).toHaveLength(1);
+    expect(apiMock.history.post[0].url).toBe('/favorite/1/1');
   });
 
-  it('should redirect to 404 when offer not found', () => {
-    const store = createMockStore(AuthorizationStatus.NoAuth, null, false, true);
+  it('should render comment form for authorized user and publish new review', async () => {
+    const user = userEvent.setup();
+    const reviewText =
+      'Это прекрасное место с видом на город, обязательно приеду ещё раз.';
+    apiMock
+      .onPost('/comments/1')
+      .reply(200, makeReview({ id: '99', comment: reviewText }));
 
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/offer/1']}>
-          <Routes>
-            <Route path="/offer/:id" element={<OfferPage />} />
-            <Route path="/404" element={<div data-testid="not-found">Not Found</div>} />
-          </Routes>
-        </MemoryRouter>
-      </Provider>
-    );
+    renderOfferPage();
 
-    expect(screen.getByTestId('not-found')).toBeInTheDocument();
+    expect(await screen.findByText('Your review')).toBeInTheDocument();
+
+    await fillCommentForm(user, reviewText);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(await screen.findByText(reviewText)).toBeInTheDocument();
+    expect(screen.getByText('First review')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(apiMock.history.post).toHaveLength(1);
+    });
+    expect(apiMock.history.post[0].url).toBe('/comments/1');
+    expect(JSON.parse(apiMock.history.post[0].data as string)).toEqual({
+      comment: reviewText,
+      // react-hook-form возвращает значение radio-инпута строкой
+      rating: '5',
+    });
   });
 });

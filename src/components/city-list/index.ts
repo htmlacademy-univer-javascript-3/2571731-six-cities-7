@@ -1,1 +1,1 @@
-export { default } from './city-list';
+export { CityList } from './city-list';
