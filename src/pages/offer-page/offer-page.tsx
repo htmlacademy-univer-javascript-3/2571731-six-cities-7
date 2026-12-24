@@ -3,7 +3,7 @@ import { CommentForm } from '@/components/comment-form';
 import { ReviewsList } from '@/components/reviews-list';
 import { OfferList } from '@/components/offer-list';
 import Map from '@/components/map';
-import { Spinner } from '@/components/spinner/Spinner';
+import { Spinner } from '@/components/spinner/spinner';
 import { api } from '@/app/store';
 import { useDispatch, useSelector } from 'react-redux';
 import {
