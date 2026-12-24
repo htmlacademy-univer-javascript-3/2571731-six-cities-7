@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Spinner } from '@/components/spinner/spinner';
+import { Spinner } from '@/components/spinner/Spinner';
 import { selectAuthorizationStatus } from '@/app/store/selector';
 
 export const ProtectedRoute = () => {

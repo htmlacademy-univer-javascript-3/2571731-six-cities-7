@@ -1,5 +1,5 @@
 import { AppRouterProvider } from './providers';
-import { Spinner } from '@/components/spinner/spinner';
+import { Spinner } from '@/components/spinner/Spinner';
 import { useSelector } from 'react-redux';
 import {
   selectAuthError,
