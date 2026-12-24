@@ -1,24 +1,25 @@
-import { Review } from '../../types/review';
+import React, { memo, useMemo } from 'react';
+import { Review as ReviewType } from '../../types';
 
-type ReviewItemProps = {
-  review: Review;
-};
-
-const MAX_RATING = 5;
-
-function formatReviewDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+interface ReviewProps {
+  review: ReviewType;
 }
 
-function ReviewItem({ review }: ReviewItemProps) {
+const formatDate = (dateString: string) => {
+  const dateObj = new Date(dateString);
+  return dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+};
+
+const Review: React.FC<ReviewProps> = ({ review }) => {
   const { user, rating, comment, date } = review;
-  const ratingWidth = `${(Math.round(rating) / MAX_RATING) * 100}%`;
+
+  const formattedDate = useMemo(() => formatDate(date), [date]);
 
   return (
     <li className="reviews__item">
       <div className="reviews__user user">
         <div className="reviews__avatar-wrapper user__avatar-wrapper">
-          <img className="reviews__avatar user__avatar" src={user.avatarUrl} width="54" height="54" alt="Reviews avatar"/>
+          <img className="reviews__avatar user__avatar" src={user.avatarUrl} width="54" height="54" alt="Reviews avatar" />
         </div>
         <span className="reviews__user-name">
           {user.name}
@@ -27,19 +28,21 @@ function ReviewItem({ review }: ReviewItemProps) {
       <div className="reviews__info">
         <div className="reviews__rating rating">
           <div className="reviews__stars rating__stars">
-            <span style={{ width: ratingWidth }}></span>
+            <span style={{width: `${Math.round(rating) * 20}%`}}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>
         <p className="reviews__text">
           {comment}
         </p>
-        <time className="reviews__time" dateTime={date.slice(0, 10)}>
-          {formatReviewDate(date)}
+        <time className="reviews__time" dateTime={date}>
+          {formattedDate}
         </time>
       </div>
     </li>
   );
-}
+};
 
-export default ReviewItem;
+const MemoizedReview = memo(Review);
+
+export default MemoizedReview;
