@@ -1,22 +1,22 @@
-import { memo } from 'react';
-import { Review } from '@/components/review';
-import type { Review as ReviewType } from '@/types';
+import Review from '../review/review';
+import type { Comment } from '../../store/api-actions';
 
 type ReviewsListProps = {
-  reviews: ReviewType[];
+  reviews: Comment[];
 };
 
-const ReviewsListComponent = ({ reviews }: ReviewsListProps) => (
-  <>
-    <h2 className="reviews__title">
-      Reviews &middot; <span className="reviews__amount">{reviews.length}</span>
-    </h2>
+function ReviewsList({ reviews }: ReviewsListProps): JSX.Element {
+  const sortedReviews = [...reviews]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 10);
+
+  return (
     <ul className="reviews__list">
-      {reviews.map((review) => (
+      {sortedReviews.map((review) => (
         <Review key={review.id} review={review} />
       ))}
     </ul>
-  </>
-);
+  );
+}
 
-export const ReviewsList = memo(ReviewsListComponent);
+export default ReviewsList;

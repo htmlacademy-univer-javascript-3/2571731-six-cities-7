@@ -1,137 +1,123 @@
-import { memo, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { isAxiosError } from 'axios';
-
-const MIN_REVIEW_LENGTH = 50;
-const MAX_REVIEW_LENGTH = 300;
-
-type CommentFormData = {
-  rating: number;
-  review: string;
-};
+import { FormEvent, useState } from 'react';
+import { useAppDispatch } from '../../hooks/hooks';
+import { sendCommentAction } from '../../store/api-actions';
+import { MIN_COMMENT_LENGTH, MAX_COMMENT_LENGTH } from '../../const';
 
 type CommentFormProps = {
-  onSubmit: (comment: CommentFormData) => Promise<void>;
+  offerId: string;
 };
 
 const RATINGS = [
-  { value: 5, id: '5-stars', title: 'perfect' },
-  { value: 4, id: '4-stars', title: 'good' },
-  { value: 3, id: '3-stars', title: 'not bad' },
-  { value: 2, id: '2-stars', title: 'badly' },
-  { value: 1, id: '1-star', title: 'terribly' },
-] as const;
+  { value: 5, label: 'perfect' },
+  { value: 4, label: 'good' },
+  { value: 3, label: 'not bad' },
+  { value: 2, label: 'badly' },
+  { value: 1, label: 'terribly' },
+];
 
-const getSubmitErrorMessage = (error: unknown) => {
-  if (isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message ?? 'Не удалось отправить комментарий.';
-  }
+function CommentForm({ offerId }: CommentFormProps): JSX.Element {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
 
-  if (error instanceof Error) {
-    return error.message;
-  }
+  const isFormValid =
+    rating > 0 &&
+    comment.length >= MIN_COMMENT_LENGTH &&
+    comment.length <= MAX_COMMENT_LENGTH;
 
-  return 'Не удалось отправить комментарий.';
-};
+  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+    evt.preventDefault();
 
-const CommentFormComponent = ({ onSubmit }: CommentFormProps) => {
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { isSubmitting },
-  } = useForm<CommentFormData>({
-    defaultValues: { review: '' },
-  });
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const rating = watch('rating');
-  const review = watch('review');
-  const canSubmit =
-    Boolean(rating) &&
-    review.trim().length >= MIN_REVIEW_LENGTH &&
-    review.trim().length <= MAX_REVIEW_LENGTH;
-
-  const handleFormSubmit = async (commentData: CommentFormData) => {
-    setSubmitError(null);
-    try {
-      await onSubmit(commentData);
-      reset({ review: '' });
-    } catch (error) {
-      setSubmitError(getSubmitErrorMessage(error));
+    if (!isFormValid) {
+      return;
     }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    dispatch(sendCommentAction({ rating, comment, offerId }))
+      .unwrap()
+      .then(() => {
+        setRating(0);
+        setComment('');
+      })
+      .catch(() => {
+        setError('Не удалось отправить отзыв. Попробуйте ещё раз.');
+      })
+      .finally(() => {
+        setIsSubmitting(false);
+      });
   };
 
   return (
-    <form
-      className="reviews__form form"
-      action="#"
-      method="post"
-      onSubmit={(event) => {
-        void handleSubmit(handleFormSubmit)(event);
-      }}
-    >
+    <form className="reviews__form form" onSubmit={handleSubmit}>
       <label className="reviews__label form__label" htmlFor="review">
         Your review
       </label>
       <div className="reviews__rating-form form__rating">
-        {RATINGS.map(({ value, id, title }) => (
-          <span key={id}>
-            <input
-              className="form__rating-input visually-hidden"
-              value={value}
-              id={id}
-              type="radio"
-              {...register('rating', {
-                required: true,
-                valueAsNumber: true,
-              })}
-            />
-            <label
-              htmlFor={id}
-              className="reviews__rating-label form__rating-label"
-              title={title}
-            >
-              <svg className="form__star-image" width="37" height="33">
-                <use xlinkHref="#icon-star"></use>
-              </svg>
-            </label>
-          </span>
+        {RATINGS.map(({ value, label }) => (
+          <input
+            key={value}
+            className="form__rating-input visually-hidden"
+            name="rating"
+            value={value}
+            id={`${value}-stars`}
+            type="radio"
+            title={label}
+            checked={rating === value}
+            onChange={() => setRating(value)}
+            disabled={isSubmitting}
+          />
+        ))}
+        {RATINGS.map(({ value, label }) => (
+          <label
+            key={value}
+            htmlFor={`${value}-stars`}
+            className="reviews__rating-label form__rating-label"
+            title={label}
+          >
+            <svg className="form__star-image" width="37" height="33">
+              <use xlinkHref="#icon-star"></use>
+            </svg>
+          </label>
         ))}
       </div>
       <textarea
         className="reviews__textarea form__textarea"
         id="review"
+        name="review"
         placeholder="Tell how was your stay, what you like and what can be improved"
-        {...register('review', {
-          required: true,
-          minLength: MIN_REVIEW_LENGTH,
-          maxLength: MAX_REVIEW_LENGTH,
-        })}
+        value={comment}
+        onChange={(evt) => setComment(evt.target.value)}
+        disabled={isSubmitting}
       />
       <div className="reviews__button-wrapper">
         <p className="reviews__help">
-          To submit review please make sure to set
-          <span className="reviews__star"> rating</span> and describe your stay
+          To submit review please make sure to set{' '}
+          <span className="reviews__star">rating</span> and describe your stay
           with at least{' '}
-          <b className="reviews__text-amount">{MIN_REVIEW_LENGTH} characters</b>
+          <b className="reviews__text-amount">
+            {MIN_COMMENT_LENGTH} characters
+          </b>
           .
         </p>
+        {error && (
+          <p className="reviews__error" data-testid="error">
+            {error}
+          </p>
+        )}
         <button
           className="reviews__submit form__submit button"
           type="submit"
-          disabled={!canSubmit || isSubmitting}
+          disabled={!isFormValid || isSubmitting}
         >
-          Submit
+          {isSubmitting ? 'Sending...' : 'Submit'}
         </button>
       </div>
-      {submitError && (
-        <p className="app-status" role="alert">
-          {submitError}
-        </p>
-      )}
     </form>
   );
-};
+}
 
-export const CommentForm = memo(CommentFormComponent);
+export default CommentForm;
