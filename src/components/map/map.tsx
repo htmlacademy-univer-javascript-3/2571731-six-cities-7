@@ -1,50 +1,86 @@
 import { useEffect, useRef } from 'react';
-import leaflet from 'leaflet';
+import L, { Icon, Marker, layerGroup } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import useMap from '../../hooks/use-map';
-import { City, Offer } from '../../types/offer';
+import type { City, Offer } from '../../types';
 
 type MapProps = {
-  city: City;
   offers: Offer[];
-  className: string;
+  city: City;
+  activeOfferId?: string | null;
 };
 
-const defaultMarkerIcon = leaflet.icon({
-  iconUrl: '/img/pin.svg',
+const defaultCustomIcon = new Icon({
+  iconUrl: 'img/pin.svg',
   iconSize: [27, 39],
-  iconAnchor: [13.5, 39],
+  iconAnchor: [13, 39],
 });
 
-function Map({ city, offers, className }: MapProps) {
-  const mapRef = useRef<HTMLElement | null>(null);
-  const map = useMap(mapRef, city);
+const currentCustomIcon = new Icon({
+  iconUrl: 'img/pin-active.svg',
+  iconSize: [27, 39],
+  iconAnchor: [13, 39],
+});
+
+function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
 
   useEffect(() => {
-    if (map === null) {
+    let instance: L.Map | null = null;
+
+    if (mapRef.current) {
+      instance = L.map(mapRef.current, {
+        center: {
+          lat: city.location.latitude,
+          lng: city.location.longitude,
+        },
+        zoom: city.location.zoom,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(instance);
+
+      mapInstanceRef.current = instance;
+    }
+
+    return () => {
+      if (instance) {
+        instance.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, [city.location.latitude, city.location.longitude, city.location.zoom]);
+
+  useEffect(() => {
+    if (!mapInstanceRef.current) {
       return;
     }
 
-    const markersLayer = leaflet.layerGroup().addTo(map);
+    const markers = layerGroup();
 
     offers.forEach((offer) => {
-      leaflet
-        .marker(
-          {
-            lat: offer.location.latitude,
-            lng: offer.location.longitude,
-          },
-          { icon: defaultMarkerIcon }
-        )
-        .addTo(markersLayer);
+      const marker = new Marker(
+        {
+          lat: offer.location.latitude,
+          lng: offer.location.longitude,
+        },
+        {
+          icon: offer.id === activeOfferId ? currentCustomIcon : defaultCustomIcon,
+        }
+      );
+      marker.addTo(markers);
     });
 
-    return () => {
-      map.removeLayer(markersLayer);
-    };
-  }, [map, offers]);
+    markers.addTo(mapInstanceRef.current);
 
-  return <section className={`${className} map`} ref={mapRef}></section>;
+    return () => {
+      markers.remove();
+    };
+  }, [offers, activeOfferId]);
+
+  return <div ref={mapRef} style={{ height: '100%' }} />;
 }
 
 export default Map;

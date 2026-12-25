@@ -1,77 +1,78 @@
-import { Link, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useParams, Navigate, useNavigate } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '../../hooks/hooks';
+import { fetchOfferAction, fetchNearbyOffersAction, fetchCommentsAction, toggleFavoriteAction } from '../../store/api-actions';
+import { selectOffer, selectNearbyOffers, selectSortedComments, selectAuthorizationStatus, selectIsLoading } from '../../store/selectors';
+import { AppRoute, AuthorizationStatus, MAX_GALLERY_IMAGES, MAX_NEARBY_OFFERS, RATING_STAR_WIDTH_PERCENT } from '../../const';
+import Spinner from '../../components/spinner/spinner';
+import CommentForm from '../../components/comment-form/comment-form';
+import ReviewsList from '../../components/reviews-list/reviews-list';
+import NearPlacesList from '../../components/near-places-list/near-places-list';
 import Map from '../../components/map/map';
-import OffersList from '../../components/offer-list/offer-list';
-import ReviewForm from '../../components/review-form/review-form';
-import ReviewList from '../../components/review-list/review-list';
-import NotFoundPage from '../not-found-page/not-found-page';
-import { Offer } from '../../types/offer';
-import { Review } from '../../types/review';
 
-type OfferPageProps = {
-  offers: Offer[];
-  reviews: Review[];
-};
+function OfferPage(): JSX.Element {
+  const { id } = useParams<{ id: string }>();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const offer = useAppSelector(selectOffer);
+  const nearbyOffers = useAppSelector(selectNearbyOffers);
+  const comments = useAppSelector(selectSortedComments);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isLoading = useAppSelector(selectIsLoading);
 
-const MAX_RATING = 5;
-const MAX_GALLERY_IMAGES = 6;
-const MAX_NEAR_OFFERS = 3;
+  useEffect(() => {
+    let isMounted = true;
 
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
+    if (id && isMounted) {
+      dispatch(fetchOfferAction(id));
+      dispatch(fetchNearbyOffersAction(id));
+      dispatch(fetchCommentsAction(id));
+    }
 
-function OfferPage({ offers, reviews }: OfferPageProps) {
-  const { id } = useParams();
-  const offer = offers.find((item) => item.id === id);
+    return () => {
+      isMounted = false;
+    };
+  }, [id, dispatch]);
 
-  if (!offer) {
-    return <NotFoundPage />;
+  if (!id) {
+    return <Navigate to={AppRoute.NotFound} replace />;
   }
 
-  const offerReviews = reviews.filter((review) => review.offerId === offer.id);
-  // Пока берём тестовые данные: другие предложения из моков.
-  // В будущем список «неподалёку» будет приходить с сервера.
-  const nearOffers = offers.filter((item) => item.id !== offer.id).slice(0, MAX_NEAR_OFFERS);
-  const ratingWidth = `${(Math.round(offer.rating) / MAX_RATING) * 100}%`;
+  if (isLoading) {
+    return <Spinner />;
+  }
+
+  if (!offer) {
+    return <Navigate to={AppRoute.NotFound} replace />;
+  }
+
+  const galleryImages = offer.images.slice(0, MAX_GALLERY_IMAGES);
+  const nearbyWithActive = nearbyOffers.slice(0, MAX_NEARBY_OFFERS);
+  const bedroomsLabel = offer.bedrooms === 1 ? 'Bedroom' : 'Bedrooms';
+  const adultsLabel = offer.maxAdults === 1 ? 'adult' : 'adults';
+
+  const handleBookmarkClick = () => {
+    if (authorizationStatus !== AuthorizationStatus.Auth) {
+      navigate(AppRoute.Login);
+      return;
+    }
+    dispatch(
+      toggleFavoriteAction({
+        offerId: offer.id,
+        status: offer.isFavorite ? 0 : 1,
+      })
+    );
+  };
 
   return (
     <div className="page">
-      <header className="header">
-        <div className="container">
-          <div className="header__wrapper">
-            <div className="header__left">
-              <Link className="header__logo-link" to="/">
-                <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41"/>
-              </Link>
-            </div>
-            <nav className="header__nav">
-              <ul className="header__nav-list">
-                <li className="header__nav-item user">
-                  <Link className="header__nav-link header__nav-link--profile" to="/favorites">
-                    <div className="header__avatar-wrapper user__avatar-wrapper">
-                    </div>
-                    <span className="header__user-name user__name">Oliver.conner@gmail.com</span>
-                    <span className="header__favorite-count">3</span>
-                  </Link>
-                </li>
-                <li className="header__nav-item">
-                  <Link className="header__nav-link" to="/login">
-                    <span className="header__signout">Sign out</span>
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-          </div>
-        </div>
-      </header>
-
       <main className="page__main page__main--offer">
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {offer.images.slice(0, MAX_GALLERY_IMAGES).map((image) => (
+              {galleryImages.map((image) => (
                 <div className="offer__image-wrapper" key={image}>
-                  <img className="offer__image" src={image} alt="Photo studio"/>
+                  <img className="offer__image" src={image} alt="Фото студии" />
                 </div>
               ))}
             </div>
@@ -86,31 +87,39 @@ function OfferPage({ offers, reviews }: OfferPageProps) {
               <div className="offer__name-wrapper">
                 <h1 className="offer__name">{offer.title}</h1>
                 <button
-                  className={`offer__bookmark-button button${offer.isFavorite ? ' offer__bookmark-button--active' : ''}`}
+                  className="offer__bookmark-button button"
                   type="button"
+                  onClick={handleBookmarkClick}
                 >
                   <svg className="offer__bookmark-icon" width="31" height="33">
-                    <use xlinkHref="#icon-bookmark"/>
+                    <use xlinkHref="#icon-bookmark"></use>
                   </svg>
-                  <span className="visually-hidden">{offer.isFavorite ? 'In bookmarks' : 'To bookmarks'}</span>
+                  <span className="visually-hidden">To bookmarks</span>
                 </button>
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{ width: ratingWidth }}></span>
+                  <span
+                    style={{
+                      width: `${Math.round(offer.rating) * RATING_STAR_WIDTH_PERCENT}%`,
+                    }}
+                  >
+                  </span>
                   <span className="visually-hidden">Rating</span>
                 </div>
-                <span className="offer__rating-value rating__value">{offer.rating}</span>
+                <span className="offer__rating-value rating__value">
+                  {offer.rating}
+                </span>
               </div>
               <ul className="offer__features">
                 <li className="offer__feature offer__feature--entire">
-                  {capitalize(offer.type)}
+                  {offer.type}
                 </li>
                 <li className="offer__feature offer__feature--bedrooms">
-                  {offer.bedrooms} {offer.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}
+                  {offer.bedrooms} {bedroomsLabel}
                 </li>
                 <li className="offer__feature offer__feature--adults">
-                  Max {offer.maxAdults} {offer.maxAdults === 1 ? 'adult' : 'adults'}
+                  Max {offer.maxAdults} {adultsLabel}
                 </li>
               </ul>
               <div className="offer__price">
@@ -130,38 +139,50 @@ function OfferPage({ offers, reviews }: OfferPageProps) {
               <div className="offer__host">
                 <h2 className="offer__host-title">Meet the host</h2>
                 <div className="offer__host-user user">
-                  <div className={`offer__avatar-wrapper${offer.host.isPro ? ' offer__avatar-wrapper--pro' : ''} user__avatar-wrapper`}>
-                    <img className="offer__avatar user__avatar" src={offer.host.avatarUrl} width="74" height="74" alt="Host avatar"/>
+                  <div className="offer__avatar-wrapper offer__avatar-wrapper--pro user__avatar-wrapper">
+                    <img
+                      className="offer__avatar user__avatar"
+                      src={offer.host.avatarUrl}
+                      width="74"
+                      height="74"
+                      alt="Host avatar"
+                    />
                   </div>
-                  <span className="offer__user-name">
-                    {offer.host.name}
-                  </span>
+                  <span className="offer__user-name">{offer.host.name}</span>
                   {offer.host.isPro && (
-                    <span className="offer__user-status">
-                      Pro
-                    </span>
+                    <span className="offer__user-status">Pro</span>
                   )}
                 </div>
                 <div className="offer__description">
-                  {offer.description.map((paragraph) => (
-                    <p className="offer__text" key={paragraph}>
-                      {paragraph}
-                    </p>
-                  ))}
+                  <p className="offer__text">{offer.description}</p>
                 </div>
               </div>
               <section className="offer__reviews reviews">
-                <ReviewList reviews={offerReviews} />
-                <ReviewForm />
+                <h2 className="reviews__title">
+                  Reviews &middot;{' '}
+                  <span className="reviews__amount">{comments.length}</span>
+                </h2>
+                <ReviewsList reviews={comments} />
+                {authorizationStatus === AuthorizationStatus.Auth && (
+                  <CommentForm offerId={id} />
+                )}
               </section>
             </div>
           </div>
-          <Map city={offer.city} offers={nearOffers} className="offer__map" />
+          <section className="offer__map map">
+            <Map
+              offers={[offer, ...nearbyWithActive]}
+              city={offer.city}
+              activeOfferId={offer.id}
+            />
+          </section>
         </section>
         <div className="container">
           <section className="near-places places">
-            <h2 className="near-places__title">Other places in the neighbourhood</h2>
-            <OffersList offers={nearOffers} variant="near-places" />
+            <h2 className="near-places__title">
+              Other places in the neighbourhood
+            </h2>
+            <NearPlacesList offers={nearbyWithActive} />
           </section>
         </div>
       </main>

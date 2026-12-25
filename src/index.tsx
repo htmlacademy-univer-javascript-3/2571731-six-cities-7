@@ -1,8 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './app/app';
-import { offers } from './mocks/offers';
-import { reviews } from './mocks/reviews';
+import { Provider } from 'react-redux';
+import { store } from './store';
+import { checkAuthAction, fetchOffers } from './store/api-actions';
+import App from './components/app/app';
+
+store.dispatch(checkAuthAction());
+store.dispatch(fetchOffers());
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -10,6 +14,8 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <React.StrictMode>
-    <App offers={offers} reviews={reviews} />
+    <Provider store={store}>
+      <App />
+    </Provider>
   </React.StrictMode>
 );
