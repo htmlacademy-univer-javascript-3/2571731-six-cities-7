@@ -40,7 +40,7 @@ function UserMenu() {
 
         <li className="header__nav-item">
           <button
-            className="header__nav-link"
+            className="button header__nav-link"
             type="button"
             onClick={handleLogout}
           >
