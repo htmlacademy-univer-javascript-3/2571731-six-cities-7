@@ -1,8 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { reducer } from './reducer';
-import { createAPI } from '../services/api';
 
-export const api = createAPI();
+import { createAPI } from '../api';
+import { reducer } from './reducer';
+
+const api = createAPI();
 
 export const store = configureStore({
   reducer,
@@ -12,7 +13,6 @@ export const store = configureStore({
         extraArgument: api,
       },
     }),
-  devTools: process.env.NODE_ENV !== 'production',
 });
 
 export type RootState = ReturnType<typeof store.getState>;

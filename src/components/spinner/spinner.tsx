@@ -1,33 +1,10 @@
-function Spinner(): JSX.Element {
+import './spinner.css';
+
+function Spinner() {
   return (
-    <div
-      className="spinner-container"
-      data-testid="spinner"
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '100vh',
-      }}
-    >
-      <div
-        className="spinner"
-        style={{
-          width: '50px',
-          height: '50px',
-          border: '5px solid #f3f3f3',
-          borderTop: '5px solid #4481c3',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-        }}
-      />
-      <style>{`
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}
-      </style>
+    <div className="spinner" role="status" aria-label="Loading">
+      <span className="spinner__circle" />
+      <span className="spinner__text">Loading offers...</span>
     </div>
   );
 }

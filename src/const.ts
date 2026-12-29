@@ -1,28 +1,4 @@
-import type { City } from './types';
-
-export enum AuthorizationStatus {
-  Auth = 'AUTH',
-  NoAuth = 'NO_AUTH',
-  Unknown = 'UNKNOWN',
-}
-
-export const AppRoute = {
-  Main: '/',
-  Login: '/login',
-  Favorites: '/favorites',
-  Offer: '/offer/:id',
-  NotFound: '*',
-} as const;
-
-export const ApiRoute = {
-  Offers: '/offers',
-  Login: '/login',
-  Logout: '/logout',
-  Comments: '/comments',
-  Favorite: '/favorite',
-} as const;
-
-export const AUTH_TOKEN_KEY_NAME = 'six-cities-token';
+import { City } from './types/offer';
 
 export const CITIES: City[] = [
   { name: 'Paris', location: { latitude: 48.85661, longitude: 2.351499, zoom: 13 } },
@@ -34,10 +10,21 @@ export const CITIES: City[] = [
 ];
 
 export const DEFAULT_CITY = CITIES[0];
-export const MAX_GALLERY_IMAGES = 6;
-export const MAX_NEARBY_OFFERS = 3;
-export const MAX_COMMENTS_COUNT = 10;
-export const MIN_COMMENT_LENGTH = 50;
-export const MAX_COMMENT_LENGTH = 300;
-export const MAX_RATING = 5;
-export const RATING_STAR_WIDTH_PERCENT = 100 / MAX_RATING;
+
+export const SortType = {
+  Popular: 'Popular',
+  PriceLowToHigh: 'Price: low to high',
+  PriceHighToLow: 'Price: high to low',
+  TopRated: 'Top rated first',
+} as const;
+
+export type SortType = typeof SortType[keyof typeof SortType];
+
+export const AuthorizationStatus = {
+  Auth: 'AUTH',
+  NoAuth: 'NO_AUTH',
+  Unknown: 'UNKNOWN',
+} as const;
+
+export type AuthorizationStatus =
+  typeof AuthorizationStatus[keyof typeof AuthorizationStatus];

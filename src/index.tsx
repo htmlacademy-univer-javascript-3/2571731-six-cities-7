@@ -1,12 +1,13 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
-import { store } from './store';
-import { checkAuthAction, fetchOffers } from './store/api-actions';
-import App from './components/app/app';
 
-store.dispatch(checkAuthAction());
+import App from './app/app';
+import { store } from './store';
+import { fetchOffers, checkAuth } from './store/action';
+
 store.dispatch(fetchOffers());
+store.dispatch(checkAuth());
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement

@@ -1,18 +1,15 @@
-import { AUTH_TOKEN_KEY_NAME } from '../const';
+const AUTH_TOKEN_KEY_NAME = 'six-cities-token';
 
-const AUTH_TOKEN_KEY = AUTH_TOKEN_KEY_NAME;
+export const getToken = (): string => {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY_NAME);
 
-export type Token = string;
-
-export const getToken = (): Token => {
-  const token = localStorage.getItem(AUTH_TOKEN_KEY);
   return token ?? '';
 };
 
-export const saveToken = (token: Token): void => {
-  localStorage.setItem(AUTH_TOKEN_KEY, token);
+export const saveToken = (token: string): void => {
+  localStorage.setItem(AUTH_TOKEN_KEY_NAME, token);
 };
 
 export const dropToken = (): void => {
-  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_TOKEN_KEY_NAME);
 };

@@ -1,86 +1,84 @@
-import { useEffect, useRef } from 'react';
-import L, { Icon, Marker, layerGroup } from 'leaflet';
+import { memo, useEffect, useRef } from 'react';
+
+import leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { City, Offer } from '../../types';
+
+import useMap from '../../hooks/use-map';
+import type { City, Offer } from '../../types/offer';
 
 type MapProps = {
-  offers: Offer[];
   city: City;
-  activeOfferId?: string | null;
+  offers: Offer[];
+  className: string;
+  activeOfferId: string | null;
 };
 
-const defaultCustomIcon = new Icon({
-  iconUrl: 'img/pin.svg',
+const defaultMarkerIcon = leaflet.icon({
+  iconUrl: '/img/pin.svg',
   iconSize: [27, 39],
-  iconAnchor: [13, 39],
+  iconAnchor: [13.5, 39],
 });
 
-const currentCustomIcon = new Icon({
-  iconUrl: 'img/pin-active.svg',
+const activeMarkerIcon = leaflet.icon({
+  iconUrl: '/img/pin-active.svg',
   iconSize: [27, 39],
-  iconAnchor: [13, 39],
+  iconAnchor: [13.5, 39],
 });
 
-function Map({ offers, city, activeOfferId }: MapProps): JSX.Element {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+function Map({
+  city,
+  offers,
+  className,
+  activeOfferId,
+}: MapProps) {
+  const mapRef = useRef<HTMLElement | null>(null);
+  const map = useMap(mapRef, city);
+
+  const markersRef = useRef<Record<string, leaflet.Marker>>({});
 
   useEffect(() => {
-    let instance: L.Map | null = null;
-
-    if (mapRef.current) {
-      instance = L.map(mapRef.current, {
-        center: {
-          lat: city.location.latitude,
-          lng: city.location.longitude,
-        },
-        zoom: city.location.zoom,
-      });
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      }).addTo(instance);
-
-      mapInstanceRef.current = instance;
-    }
-
-    return () => {
-      if (instance) {
-        instance.remove();
-        mapInstanceRef.current = null;
-      }
-    };
-  }, [city.location.latitude, city.location.longitude, city.location.zoom]);
-
-  useEffect(() => {
-    if (!mapInstanceRef.current) {
+    if (map === null) {
       return;
     }
 
-    const markers = layerGroup();
+    const markersLayer = leaflet.layerGroup().addTo(map);
+    const markers: Record<string, leaflet.Marker> = {};
 
     offers.forEach((offer) => {
-      const marker = new Marker(
+      const marker = leaflet.marker(
         {
           lat: offer.location.latitude,
           lng: offer.location.longitude,
         },
-        {
-          icon: offer.id === activeOfferId ? currentCustomIcon : defaultCustomIcon,
-        }
+        { icon: defaultMarkerIcon }
       );
-      marker.addTo(markers);
+
+      marker.addTo(markersLayer);
+      markers[offer.id] = marker;
     });
 
-    markers.addTo(mapInstanceRef.current);
+    markersRef.current = markers;
 
     return () => {
-      markers.remove();
+      map.removeLayer(markersLayer);
+      markersRef.current = {};
     };
-  }, [offers, activeOfferId]);
+  }, [map, offers]);
 
-  return <div ref={mapRef} style={{ height: '100%' }} />;
+  useEffect(() => {
+    Object.entries(markersRef.current).forEach(([offerId, marker]) => {
+      marker.setIcon(
+        offerId === activeOfferId ? activeMarkerIcon : defaultMarkerIcon
+      );
+    });
+  }, [activeOfferId, offers]);
+
+  return (
+    <section
+      className={`${className} map`}
+      ref={mapRef}
+    />
+  );
 }
 
-export default Map;
+export default memo(Map);

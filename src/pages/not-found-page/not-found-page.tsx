@@ -1,11 +1,21 @@
 import { Link } from 'react-router-dom';
-import { AppRoute } from '../../const';
 
-function NotFoundPage(): JSX.Element {
+function NotFoundPage() {
   return (
-    <div className="page">
-      <h1>404 Not Found</h1>
-      <Link to={AppRoute.Main}>На главную</Link>
+    <div className="page page--gray page--login">
+      <main className="page__main page__main--login">
+        <div className="page__login-container container">
+          <section className="login">
+            <h1 className="login__title">404 Not Found</h1>
+            <Link
+              to="/"
+              className="login__submit form__submit button"
+            >
+              Go to Main Page
+            </Link>
+          </section>
+        </div>
+      </main>
     </div>
   );
 }
